@@ -119,12 +119,12 @@ def build(man, arts, summary, repo, base, changelog):
     e = {
         "schema": SCHEMA,
         "id": pid,
-        "type": "hook" if man.get("kind") == "hook" else "channel",
+        "type": "plugin",
         "name": man.get("name") or pid,
         "description": man.get("description") or old.get("description") or "",
         "author": old.get("author") or "wild-work3",
         "repo": repo.rstrip("/"),
-        "status": old.get("status") or "verified",
+        "status": old.get("status") or "unverified",
         "icon": man.get("icon") or old.get("icon") or "",
         "color": man.get("color") or old.get("color") or "",
     }
@@ -177,9 +177,8 @@ def build(man, arts, summary, repo, base, changelog):
               reverse=True)
     e["versions"] = [ordered(x, VER_ORDER) for x in vers]
 
-    # updated_at 只在版本条目真的变了时才刷新
-    same = bool(old.get("versions")) and old_vers.get(vkey(new_vers[0])) == new_vers[0] \
-        and all(old_vers.get(vkey(v)) == v for v in new_vers)
+    # 元数据或版本任一变化都刷新；完全相同时保留旧时间，避免空 PR。
+    same = bool(old) and all(old.get(k) == val for k, val in e.items())
     e["updated_at"] = (old.get("updated_at") if same else
                        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     return ordered({k: val for k, val in e.items() if val != ""}, TOP_ORDER)

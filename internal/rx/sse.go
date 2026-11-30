@@ -42,6 +42,7 @@ func ParseStream(r io.Reader, emit Emitter, model string) (*chat.Usage, string, 
 		if payload == "" {
 			continue
 		}
+		traceFrame([]byte(payload)) // W3-59：上游原始 SSE 帧落盘（复盘看「上游到底回了什么」）
 		if payload == "[DONE]" {
 			sawDone = true
 			break

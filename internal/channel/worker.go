@@ -32,6 +32,13 @@ func (d *Daemon) generate(ctx context.Context, raw Raw, emit plugin.Emit) (Raw, 
 		return nil, errf(errkind.BadParams, errkind.ScopeRequest, "构造上游请求失败: %v", err)
 	}
 
+	if Log != nil {
+		Log.Infof("chat.generate uid=%s model=%s msgs=%d tools=%d",
+			a.UID, req.Model, len(req.Messages), len(req.Tools))
+		Log.Debugf("chat.generate 请求体摘要: roles=%s max_tokens=%v upstream_bytes=%d",
+			roleSummary(req.Messages), derefInt(req.MaxTokens), len(body))
+	}
+
 	start := time.Now()
 	rc, status, respBody, err := client.ChatStream(ctx, a, body)
 	if err != nil {
@@ -39,12 +46,20 @@ func (d *Daemon) generate(ctx context.Context, raw Raw, emit plugin.Emit) (Raw, 
 			return nil, errf(errkind.Cancel, errkind.ScopeRequest, "请求已取消")
 		}
 		e := rx.AsError(err, errkind.Server)
+		if Log != nil {
+			Log.Errorf("chat.generate 失败 model=%s kind=%s 耗时=%dms: %s",
+				req.Model, e.Kind, time.Since(start).Milliseconds(), e.Msg)
+		}
 		d.recordChat(cfg, a, req.Model, false, e.Kind, nil, 0, time.Since(start))
 		return nil, errf(e.Kind, scopeOfKind(e.Kind), "上游请求失败: %s", e.Msg)
 	}
 	if rc == nil {
 		kind := rx.Classify(status, string(respBody))
 		e := rx.AsError(errFromStatus(status, respBody), kind)
+		if Log != nil {
+			Log.Errorf("chat.generate 失败 model=%s status=%d kind=%s: %s",
+				req.Model, status, kind, e.Msg)
+		}
 		d.recordChat(cfg, a, req.Model, false, kind, nil, 0, time.Since(start))
 		return nil, errf(kind, scopeOfKind(kind), "上游返回 %d: %s", status, e.Msg)
 	}
@@ -58,6 +73,10 @@ func (d *Daemon) generate(ctx context.Context, raw Raw, emit plugin.Emit) (Raw, 
 		e := rx.AsError(perr, errkind.Server)
 		if errors.Is(perr, rx.ErrIdleTimeout) {
 			e = rx.AsError(perr, errkind.IdleTimeout)
+		}
+		if Log != nil {
+			Log.Errorf("chat.generate 流中断 model=%s kind=%s 已收 token=%d 耗时=%dms: %s",
+				req.Model, e.Kind, usageTotal(usage), time.Since(start).Milliseconds(), e.Msg)
 		}
 		d.recordChat(cfg, a, req.Model, false, e.Kind, usage, 0, time.Since(start))
 		return nil, errf(e.Kind, scopeOfKind(e.Kind), "流式读取失败: %s", e.Msg)
@@ -73,6 +92,10 @@ func (d *Daemon) generate(ctx context.Context, raw Raw, emit plugin.Emit) (Raw, 
 	_ = emit("usage", usage)
 	_ = emit("completed", map[string]any{})
 
+	if Log != nil {
+		Log.Infof("chat.generate 完成 model=%s tokens=%d/%d finish=%s 耗时=%dms",
+			req.Model, usage.PromptTokens, usage.CompletionTokens, finish, time.Since(start).Milliseconds())
+	}
 	d.recordChat(cfg, a, req.Model, true, "", usage, 0, time.Since(start))
 	return mustJSON(usage), nil
 }

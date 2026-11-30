@@ -137,12 +137,21 @@ func (c *Client) doEnvelope(ctx context.Context, method, fullURL string, a *Auth
 	if a != nil && a.AccessToken != "" {
 		req.Header.Set("Authorization", "Bearer "+a.AccessToken)
 	}
+	if Trace != nil { // W3-59：控制面请求（额度/签到/目录）也落盘
+		var b []byte
+		if body != nil {
+			b, _ = json.Marshal(body)
+		}
+		traceReq(fullURL, req.Header, b)
+	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
+		traceErr("upstream", err)
 		return newErr(kindOfNetErr(err), 0, err.Error())
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	traceResp(resp.StatusCode, raw)
 	if resp.StatusCode >= 300 {
 		return newErr(Classify(resp.StatusCode, string(raw)), resp.StatusCode,
 			fmt.Sprintf("upstream http %d: %s", resp.StatusCode, truncate(string(raw), 300)))
@@ -250,15 +259,19 @@ func (c *Client) ChatStream(ctx context.Context, a *Auth, rawBody []byte) (io.Re
 	if a != nil && a.AccessToken != "" {
 		req.Header.Set("Authorization", "Bearer "+a.AccessToken)
 	}
+	traceReq(c.llmBase()+EpChat, req.Header, body) // W3-59：上游请求体落盘
 	resp, err := c.StreamHTTP.Do(req)
 	if err != nil {
+		traceErr("upstream", err)
 		return nil, 0, nil, newErr(kindOfNetErr(err), 0, err.Error())
 	}
 	if resp.StatusCode != http.StatusOK {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 		resp.Body.Close()
+		traceResp(resp.StatusCode, raw)
 		return nil, resp.StatusCode, raw, newErr(Classify(resp.StatusCode, string(raw)), resp.StatusCode, truncate(string(raw), 300))
 	}
+	traceResp(resp.StatusCode, nil)
 	idle := c.IdleTimeout
 	if idle <= 0 {
 		idle = 90 * time.Second
@@ -380,13 +393,15 @@ func (c *Client) FetchModels(ctx context.Context, a *Auth) ([]meta.ModelInfo, er
 }
 
 type catalogModel struct {
-	Name               string   `json:"name"`
-	ModelName          string   `json:"model_name"`
-	Description        string   `json:"description"`
-	DisplayDescription string   `json:"display_description"`
-	BillingMultiplier  float64  `json:"billing_multiplier"`
-	Tags               []string `json:"tags"`
-	Params             struct {
+	Name               string `json:"name"`
+	ModelName          string `json:"model_name"`
+	Description        string `json:"description"`
+	DisplayDescription string `json:"display_description"`
+	// BillingMultiplier 用指针承接：JSON 缺字段 = nil（目录没给倍率 → Pricing.Explicit=false，
+	// 绝不把 0 当「免费」上报）；显式 0 才是上游声明的真零倍率。
+	BillingMultiplier *float64 `json:"billing_multiplier"`
+	Tags              []string `json:"tags"`
+	Params            struct {
 		ContextWindow int `json:"context_window"`
 		MaxTokens     int `json:"max_tokens"`
 	} `json:"params"`
@@ -414,10 +429,22 @@ func catalogToMeta(m catalogModel) meta.ModelInfo {
 		v := m.Params.ContextWindow
 		ctx = &v
 	}
+	// 倍率（W3-60）：直接取上游 billing_multiplier（旧版 FetchModelPricing 同口径）。
+	// 显式给出 → Explicit=true（含 0 = 上游声明的真免费）；目录缺字段 → Explicit=false
+	// （Rate 无意义，消费方必须显 unknown，不得臆造）。每轮取新变量地址，避免共享指针。
+	var pricing *meta.Pricing
+	if m.BillingMultiplier != nil {
+		explicit := true
+		pricing = &meta.Pricing{Rate: *m.BillingMultiplier, Explicit: &explicit}
+	} else {
+		explicit := false
+		pricing = &meta.Pricing{Explicit: &explicit}
+	}
 	return meta.ModelInfo{
 		ID:      id,
 		Name:    name,
 		Context: ctx,
+		Pricing: pricing,
 		Capabilities: meta.Capabilities2{
 			Tools:     true,
 			Vision:    hasTag(m.Tags, "vision"),

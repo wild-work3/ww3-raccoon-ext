@@ -100,6 +100,9 @@ jobs:
           id=$(sed -n 's/.*"id":[[:space:]]*"\([^"]*\)".*/\1/p' dist/manifest.json | head -1)
           ver=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' dist/manifest.json | head -1)
           [ -n "$id" ] && [ -n "$ver" ] || { echo "manifest 缺 id/version"; exit 1; }
+          tag="${{ github.event.inputs.tag }}"
+          [ -n "$tag" ] || tag="${GITHUB_REF_NAME}"
+          [ "$tag" = "v$ver" ] || { echo "tag $tag 与 manifest.version $ver 不一致"; exit 1; }
           n=$(ls dist/"$id-$ver"-*.zip 2>/dev/null | wc -l)
           [ "$n" -eq 6 ] || { echo "期望 6 个平台包，实际 $n 个"; exit 1; }
           echo "PLUGIN_ID=$id"   >> "$GITHUB_ENV"

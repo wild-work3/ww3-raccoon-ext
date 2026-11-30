@@ -6,7 +6,7 @@ ww3 **小浣熊（raccoon）** 渠道插件（`manifest.id = raccoon`，命名�
 | 项 | 值 |
 |---|---|
 | 插件 ID | `raccoon` |
-| 类型 | `channel`（渠道插件） |
+| 类型 | 插件（通过 `default_channels` 与 `capabilities` 声明渠道及模型能力） |
 | 命名空间前缀 | `raccoon/` |
 | 认证范式 | （见 manifest `auth.methods`） |
 | 协议 | IPC 协议 v1（`protocol: {min:1, max:1}`） |
@@ -21,6 +21,8 @@ bash build.sh                              # → dist/raccoon-ext[.exe]（本机
 bash build.sh --zip                        # 另打 dist/raccoon-<version>-<os>-<arch>.zip
 bash build.sh --zip --target linux/arm64   # 交叉编译（CI 用；本地日常不需要）
 ```
+
+zip 包根仅含可执行文件；`dist/manifest.json` 仅供 CI 与注册表生成使用，不随包安装（安装时运行 `manifest` 自报）。
 
 包名带平台后缀是**强制约定**：同一个版本号为 6 个平台各发一个包，注册文件的 `versions[].file`
 靠它区分。单一可执行文件在各平台的形态：Windows `.exe`（PE/COFF）、Linux 无扩展名（ELF）、
@@ -49,17 +51,19 @@ curl -L -o ww3-conformance.exe \
 
 ## 数据目录
 
-插件数据根由调用方（core）通过 `--data` 注入，缺省是 exe 所在目录：
+集成运行时 core 通过 `--data` 传入共享的 `<安装根>/data`；独立运行缺省为 `$WW3_DATA`，再缺省为 exe 所在目录。卸载或升级不删除已有凭据、日志及统计：
 
 ```
 <data>/auths/     凭据（与旧版 wild-work.exe 的 auths/ 格式可互换）
 <data>/logs/      日志
-<data>/stat/      插件自记流水
+<data>/stats/     插件自记流水
 ```
 
 ## 发布
 
 打 tag 触发 `.github/workflows/release.yml`：
+
+发布前须保证 tag `v<manifest.version>` 指向已通过 CI 的提交；本次目标版本 `v1.0.1`，在已有 `v1.0.0` 基础上递增。
 
 1. **6 平台矩阵构建**（`windows`/`linux`/`darwin` × `amd64`/`arm64`，全在 `ubuntu-latest` 上交叉编译）；
 2. 汇总发 GitHub Release（`raccoon-<ver>-<os>-<arch>.zip` + `.sha256`）；

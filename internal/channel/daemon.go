@@ -1,7 +1,7 @@
 // Package channel 是 raccoon-ext（小浣熊）渠道插件的实现：控制面 + 会话面同一份方法表。
 //
-// 运行形态（与 workbuddy-ext 一致）：`call` 一次性（stdin 一条 invoke → 事件 + result → 退出）
-// 与 `stdio` 常连；core 一律用 call，无常驻进程。
+// 运行形态（与 workbuddy-ext 一致，W3-65）：只有 `call`（stdin 一条 invoke → 事件 + result → 退出），
+// core 一律用它，无常驻进程。
 package channel
 
 import (
@@ -36,14 +36,12 @@ func Manifest() meta.Manifest {
 		ID:              PluginID,
 		Name:            "小浣熊（raccoon）",
 		DefaultChannels: []meta.DefaultChannel{{ID: PluginID, Name: "小浣熊", Config: map[string]any{}}},
-		Version:         "1.0.0",
-		Kind:            "channel",
+		Version:         "1.0.1",
 		Protocol:        meta.ProtocolRng{Min: 1, Max: 1},
 		Execution: meta.Execution{
-			Control:            plugin.ModeCall,
-			Conversation:       plugin.ModeCall,
-			MaxWorkers:         4,
-			IdleTimeoutSeconds: 0,
+			Control:      plugin.ModeCall,
+			Conversation: plugin.ModeCall,
+			MaxWorkers:   4,
 		},
 		Capabilities: meta.Capabilities{
 			Control: []string{
@@ -78,19 +76,17 @@ func NewDaemon(dataDir string) *Daemon {
 		dataDir: dataDir,
 		store:   st,
 		login:   rx.NewLoginManager(dataDir, st, c, Log),
-		stat:    stat.Open(dataDir),
+		stat:    stat.OpenFor(dataDir, PluginID),
 	}
 }
 
-// Serve 运行插件（call 或 stdio 两种形态，共用同一份方法表）。
-func Serve(ctx context.Context, mode, dataDir string, in io.Reader, out io.Writer) error {
+// Serve 运行插件（唯一形态 call，W3-65）。
+func Serve(ctx context.Context, dataDir string, in io.Reader, out io.Writer) error {
 	r := registry(NewDaemon(dataDir))
-	switch mode {
-	case plugin.ModeCall:
-		return r.ServeOnce(ctx, in, out)
-	default:
-		return r.ServeStdio(ctx, in, out)
-	}
+	// W3-59：请求/响应落盘（WW3_TRACE=1 时生效），联调复盘看「core 发了什么 / 我们回了什么」。
+	r.SetTrace(cli.Trace(dataDir, PluginID))
+	rx.Trace = cli.Trace(dataDir, PluginID) // 上游 HTTP 请求/响应也落同一份 trace
+	return r.ServeOnce(ctx, in, out)
 }
 
 // registry 组装完整方法表（控制面 + 会话面）。
@@ -534,7 +530,14 @@ func (d *Daemon) creditsGet(ctx context.Context, p Raw) (Raw, *Err) {
 	}
 	balance, items, err := d.client(cfg).UserResourceDetail(ctx, a)
 	if err != nil {
+		if Log != nil {
+			// 额度查询失败此前完全静默，排障时看不出发生过（trace 里有上游原始响应）。
+			Log.Errorf("credits.get 失败 uid=%s: %v", a.UID, err)
+		}
 		return mustJSON(map[string]any{"balance": nil, "items": []meta.ResourceItem{}}), nil
+	}
+	if Log != nil {
+		Log.Debugf("credits.get uid=%s balance=%v items=%d", a.UID, balance, len(items))
 	}
 	if items == nil {
 		items = []meta.ResourceItem{}
