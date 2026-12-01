@@ -36,7 +36,7 @@ func Manifest() meta.Manifest {
 		ID:              PluginID,
 		Name:            "小浣熊（raccoon）",
 		DefaultChannels: []meta.DefaultChannel{{ID: PluginID, Name: "小浣熊", Config: map[string]any{}}},
-		Version:         "1.0.1",
+		Version:         "1.0.2",
 		Protocol:        meta.ProtocolRng{Min: 1, Max: 1},
 		Execution: meta.Execution{
 			Control:      plugin.ModeCall,

@@ -1,7 +1,6 @@
 {
   "schema": 1,
   "id": "raccoon",
-  "kind": "channel",
   "model": "raccoon/sn-glm-5-3-flash",
   "live_model": "raccoon/sn-glm-5-3-flash",
   "auth": {

@@ -5,7 +5,7 @@
 #   --target 交叉编译目标（windows|linux|darwin / amd64|arm64），缺省 = 本机
 #   --clean  只清本仓 dist/ 里的产物（不动运行数据目录）
 #   --debug  保留符号表/DWARF 与本机路径，便于本地排障
-#   --zip    再打一个插件包 dist/<id>-<version>-<os>-<arch>.zip（包根仅含 exe）
+#   --zip    再打一个插件包 dist/<id>-<version>-<os>-<arch>.zip（包根只有可执行文件）
 #
 # 包名带平台后缀是强制约定（W3-55）：同一版本号要为 6 个平台各发一个包，
 # 注册文件的 versions[].file 靠它区分。单一可执行文件在各平台的形态：
@@ -48,7 +48,7 @@ else
   GOOS_T=$(go env GOOS); GOARCH_T=$(go env GOARCH)
 fi
 case "$GOOS_T/$GOARCH_T" in
-  windows/amd64|windows/arm64|linux/amd64|linux/arm64|darwin/amd64|darwin/arm64) ;;
+  */*) ;;
   *) echo "--target 格式应为 os/arch（如 linux/arm64）" >&2; exit 2 ;;
 esac
 
@@ -72,8 +72,9 @@ if [ "$DO_ZIP" = 1 ]; then
     go build "${BUILD_FLAGS[@]}" -o "$MF_BIN" "$PKG"
     CLEAN_MF=1
   fi
-  # manifest 是纯元数据命令，不读取或创建数据目录。
-  "$MF_BIN" manifest --out "$OUT/manifest.json"
+  # 临时数据根：插件 `--data` 缺省是 exe 所在目录，不掺 WW3_DATA 会把 logs/ 落在 dist/ 里
+  WW3_DATA="$OUT/.data" "$MF_BIN" manifest --out "$OUT/manifest.json"
+  rm -rf "$OUT/.data"
   [ "$CLEAN_MF" = 1 ] && rm -f "$MF_BIN"
   id=$(sed -n 's/.*"id":[[:space:]]*"\([^"]*\)".*/\1/p' "$OUT/manifest.json" | head -1)
   ver=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$OUT/manifest.json" | head -1)
@@ -92,6 +93,7 @@ if [ "$DO_ZIP" = 1 ]; then
     echo "[zip] 找不到 zip / bsdtar / tar.exe，无法打插件包" >&2; exit 1
   fi
   rm -f "$OUT/$pkgname"
+  # W3-58：安装树不再有 manifest.json，发布包**只有可执行文件**（core 装好后跑入口自报身份）。
   case "$ZIPPER" in
     */zip) ( cd "$OUT" && "$ZIPPER" -q "$pkgname" "$EXE" ) ;;
     *)     ( cd "$OUT" && "$ZIPPER" -a -cf "$pkgname" "$EXE" ) ;;
