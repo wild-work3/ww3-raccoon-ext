@@ -6,7 +6,7 @@ ww3 **小浣熊（raccoon）** 渠道插件（`manifest.id = raccoon`，命名�
 | 项 | 值 |
 |---|---|
 | 插件 ID | `raccoon` |
-| 类型 | 插件（通过 `default_channels` 与 `capabilities` 声明渠道及模型能力） |
+| 插槽 | `model`（声明 `chat.generate`；插件无 `kind` 分类，W3-71） |
 | 命名空间前缀 | `raccoon/` |
 | 认证范式 | （见 manifest `auth.methods`） |
 | 协议 | IPC 协议 v1（`protocol: {min:1, max:1}`） |

@@ -6,7 +6,7 @@ package rx
 import (
 	"strings"
 
-	"wild-work3/raccoon-ext/internal/protocol/meta"
+	"github.com/wild-work3/ww3-protocol/meta"
 )
 
 // 站点与端点（渠道事实，见 m00001）。

@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"wild-work3/raccoon-ext/internal/cdp"
-	"wild-work3/raccoon-ext/internal/protocol/authflow"
-	"wild-work3/raccoon-ext/internal/protocol/cli"
-	"wild-work3/raccoon-ext/internal/protocol/errkind"
+	"github.com/wild-work3/ww3-protocol/authflow"
+	"github.com/wild-work3/ww3-protocol/cli"
+	"github.com/wild-work3/ww3-protocol/errkind"
 )
 
 const (

@@ -6,7 +6,7 @@ import (
 	"net"
 	"strings"
 
-	"wild-work3/raccoon-ext/internal/protocol/errkind"
+	"github.com/wild-work3/ww3-protocol/errkind"
 )
 
 // Error 是渠道层的结构化错误（替换旧的 provider.Error）。

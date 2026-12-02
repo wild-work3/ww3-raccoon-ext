@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"wild-work3/raccoon-ext/internal/protocol/errkind"
-	"wild-work3/raccoon-ext/internal/protocol/meta"
+	"github.com/wild-work3/ww3-protocol/errkind"
+	"github.com/wild-work3/ww3-protocol/meta"
 )
 
 const userAgent = "raccoon-ext/1.0"

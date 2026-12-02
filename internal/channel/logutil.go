@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"wild-work3/raccoon-ext/internal/protocol/chat"
+	"github.com/wild-work3/ww3-protocol/chat"
 )
 
 // roleSummary 把消息列表压成 `system:1 user:3 tool:2`。

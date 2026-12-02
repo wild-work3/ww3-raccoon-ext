@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"wild-work3/raccoon-ext/internal/protocol/errkind"
+	"github.com/wild-work3/ww3-protocol/errkind"
 )
 
 // GrantPopup 是 setting_info 返回的每日积分弹窗条目。
