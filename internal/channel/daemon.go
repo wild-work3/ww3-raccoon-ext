@@ -36,7 +36,7 @@ func Manifest() meta.Manifest {
 		ID:              PluginID,
 		Name:            "小浣熊（raccoon）",
 		DefaultChannels: []meta.DefaultChannel{{ID: PluginID, Name: "小浣熊", Config: map[string]any{}}},
-		Version:         "1.0.2",
+		Version:         "1.0.3",
 		Protocol:        meta.ProtocolRng{Min: 1, Max: 1},
 		Execution: meta.Execution{
 			Control:      plugin.ModeCall,
@@ -47,7 +47,7 @@ func Manifest() meta.Manifest {
 			Control: []string{
 				"models.list", "config.schema", "config.get", "config.set",
 				"auth.methods", "auth.begin", "auth.status", "auth.finish", "auth.cancel",
-				"accounts.list", "accounts.resource_detail", "accounts.refresh", "accounts.checkin",
+				"accounts.list", "accounts.resource_detail", "accounts.refresh", "rewards.claim",
 				"credits.get", "stats.get", "health.check", "ping",
 			},
 			Conversation: []string{"chat.generate"},
@@ -147,7 +147,7 @@ func registry(d *Daemon) *plugin.Registry {
 	r.Handle("accounts.refresh", func(ctx context.Context, p Raw) (Raw, *Err) {
 		return d.accountRefresh(ctx, p)
 	})
-	r.Handle("accounts.checkin", func(ctx context.Context, p Raw) (Raw, *Err) {
+	r.Handle("rewards.claim", func(ctx context.Context, p Raw) (Raw, *Err) {
 		return d.accountCheckin(ctx, p)
 	})
 	r.Handle("models.list", func(ctx context.Context, p Raw) (Raw, *Err) {
